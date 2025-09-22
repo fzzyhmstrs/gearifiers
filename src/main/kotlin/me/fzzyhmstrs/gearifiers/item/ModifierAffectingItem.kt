@@ -45,13 +45,33 @@ abstract class ModifierAffectingItem(settings: Settings): Item(settings) {
     }
 
     override fun use(world: World, user: PlayerEntity, hand: Hand): TypedActionResult<ItemStack> {
-        val stack = user.getStackInHand(hand)
-        val stack2 = user.getStackInHand(if(hand == Hand.MAIN_HAND) Hand.OFF_HAND else Hand.MAIN_HAND)
-        val item2 = stack2.item
-        if (item2 !is Modifiable) return TypedActionResult.fail(stack)
-        if (!item2.canBeModifiedBy(GC.EquipmentModifierType)) return TypedActionResult.fail(stack)
-        return modifyOnUse(stack2, stack, world, user, hand)
+        val sealStack = user.getStackInHand(hand)
+        
+        // Determine target based on which hand the seal is in
+        val targetStack = if (hand == Hand.MAIN_HAND) {
+            // Seal in main hand -> target offhand (for 2-handed weapons)
+            user.inventory.getStack(40) // Slot 40 is offhand
+        } else {
+            // Seal in offhand -> target main hand (traditional method)
+            user.getStackInHand(Hand.MAIN_HAND)
+        }
+        
+        // Validate target
+        if (targetStack.isEmpty) return TypedActionResult.fail(sealStack)
+        
+        val targetItem = targetStack.item
+        if (targetItem !is Modifiable) return TypedActionResult.fail(sealStack)
+        if (!targetItem.canBeModifiedBy(GC.EquipmentModifierType)) return TypedActionResult.fail(sealStack)
+        
+        // Apply seal effect
+        return modifyOnUse(targetStack, sealStack, world, user, hand)
     }
 
-    abstract fun modifyOnUse(stack: ItemStack, modifierAffectingItem: ItemStack, world: World, user: PlayerEntity, hand:Hand): TypedActionResult<ItemStack>
+    abstract fun modifyOnUse(
+        stack: ItemStack,               // The item being modified
+        modifierAffectingItem: ItemStack, // The seal being used
+        world: World, 
+        user: PlayerEntity, 
+        hand: Hand
+    ): TypedActionResult<ItemStack>
 }
